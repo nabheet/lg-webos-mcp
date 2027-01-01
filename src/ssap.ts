@@ -74,6 +74,7 @@ export class SsapClient {
   private pending = new Map<string, Pending>();
   private registerWaiter: RegisterWaiter | null = null;
   private connecting: Promise<void> | null = null;
+  private connectWaiters = 0;
   private closeError: SsapError | null = null;
   private readonly endpoints: Endpoint[];
   private readonly requestTimeoutMs: number;
@@ -131,14 +132,18 @@ export class SsapClient {
     const timeout = timeoutMs ?? this.requestTimeoutMs;
     // One deadline covers connecting, registration and the request itself.
     const deadline = Date.now() + timeout;
+    this.connectWaiters += 1;
     try {
       await withTimeout(this.connect(), timeout, `connect to the TV (${uri})`);
     } catch (error) {
-      // The wrapper timed out or connect failed: drop the socket so no half-open
-      // connection or registration waiter survives the caller's deadline.
-      this.cancelConnect();
+      // Drop the socket only when no other request is still waiting on this connect.
+      this.connectWaiters -= 1;
+      if (this.connectWaiters === 0) {
+        this.cancelConnect();
+      }
       throw error;
     }
+    this.connectWaiters -= 1;
     const remaining = Math.max(1, deadline - Date.now());
     const id = String(this.nextId);
     this.nextId += 1;

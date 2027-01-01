@@ -83,6 +83,7 @@ export function isMacAddress(value: string): boolean {
 
 export interface PairResult {
   key: string;
+  address: string;
   deviceName?: string;
   mac?: string;
 }
@@ -102,7 +103,7 @@ export async function pairHost(host: string, timeoutMs = 65_000): Promise<PairRe
   if (!key) {
     throw new Error("Pairing failed: the TV did not return a client key");
   }
-  const result: PairResult = { key };
+  const result: PairResult = { key, address };
   try {
     const res = await client.request("settings/currentSystemSettings");
     const info = extractSettingsInfo(res);

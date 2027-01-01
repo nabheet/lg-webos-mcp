@@ -57,11 +57,11 @@ Claude Desktop, OpenCode, or any JSON MCP config:
 | webOS 2.0 to 6.0, 22, 23 | expected      | Core calls; manifest and deep links not checked   |
 | NetCast (pre-webOS)      | not supported | No SSAP interface                                 |
 
-- "Tested" means exercised live on a 2024 webOS 24 TV. "Expected" means the SSAP endpoints
-  exist per the [Home Assistant webOS TV integration](https://www.home-assistant.io/integrations/webostv/)
-  ("webOS 2.0 and above") and LG's developer reference
-  ([Application Manager](https://webostv.developer.lge.com/develop/references/application-manager)),
-  but were not exercised here.
+- "Tested" means exercised live on a 2024 webOS 24 TV. "Expected" is unverified here: it
+  rests on the [Home Assistant webOS TV integration](https://www.home-assistant.io/integrations/webostv/)
+  ("webOS 2.0 and above") and LG's
+  [Application Manager reference](https://webostv.developer.lge.com/develop/references/application-manager);
+  only webOS 24 was exercised.
 - Deep-link play (`tv_play` with `contentId` or `params`) needs webOS 4.0 or newer, the
   version that introduced the deep-link launch parameters.
 - Panel off and on (`tv_power` `screen_off`, `screen_on`) call the webOS 4.0+ `tvpower`

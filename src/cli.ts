@@ -87,13 +87,18 @@ async function runSetup(flags: Map<string, string>): Promise<void> {
   }
   process.stderr.write(`Pairing with ${host}. Accept the permission prompt on the TV.\n`);
   const result = await pairHost(host);
-  const label = name || result.deviceName || host;
-  addTv(label, { host, key: result.key, mac: mac ?? result.mac, name: result.deviceName });
+  const label = name || result.deviceName || result.address;
+  addTv(label, {
+    host: result.address,
+    key: result.key,
+    mac: mac ?? result.mac,
+    name: result.deviceName,
+  });
   process.stdout.write(
     `${JSON.stringify(
       {
         paired: label,
-        host,
+        host: result.address,
         device: result.deviceName ?? null,
         mac: mac ?? result.mac ?? null,
         config: configFile(),

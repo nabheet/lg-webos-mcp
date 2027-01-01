@@ -186,16 +186,17 @@ export function createServer(service = new TvService()): McpServer {
     ({ host, name, mac }) =>
       run(async () => {
         const result = await pairHost(host);
-        const label = name?.trim() || result.deviceName || host;
+        const label = name?.trim() || result.deviceName || result.address;
+        // Store the validated resolved address so later connections cannot rebind DNS.
         addTv(label, {
-          host,
+          host: result.address,
           key: result.key,
           mac: mac ?? result.mac,
           name: result.deviceName,
         });
         return {
           paired: label,
-          host,
+          host: result.address,
           device: result.deviceName ?? null,
           mac: mac ?? result.mac ?? null,
         };
