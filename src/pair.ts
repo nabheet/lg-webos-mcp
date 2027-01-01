@@ -1,4 +1,40 @@
-import { SsapClient } from "./ssap.ts";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { SsapClient, SsapError } from "./ssap.ts";
+
+// Pairing stays on the local network: private, loopback, link-local or .local names only.
+export function isLocalAddress(address: string): boolean {
+  if (isIP(address) === 4) {
+    const [a, b] = address.split(".").map(Number);
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254)
+    );
+  }
+  const lower = address.toLowerCase();
+  return (
+    lower === "::1" || lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")
+  );
+}
+
+export async function assertLocalHost(host: string): Promise<void> {
+  const lower = host.toLowerCase();
+  if (lower === "localhost" || lower.endsWith(".local")) {
+    return;
+  }
+  let address: string;
+  try {
+    ({ address } = await lookup(lower));
+  } catch {
+    throw new SsapError(`Cannot resolve TV host: ${host}`);
+  }
+  if (!isLocalAddress(address)) {
+    throw new SsapError(`Refusing to pair with a non-local address: ${host}`);
+  }
+}
 
 export interface SystemSettingsInfo {
   deviceName?: string;
@@ -39,6 +75,7 @@ export interface PairResult {
 
 // Pairs with a TV: the TV shows an accept prompt and returns a client key.
 export async function pairHost(host: string, timeoutMs = 65_000): Promise<PairResult> {
+  await assertLocalHost(host);
   let key: string | undefined;
   const client = new SsapClient(host, undefined, {
     pairingTimeoutMs: timeoutMs,

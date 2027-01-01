@@ -12,7 +12,8 @@ take no `tv` argument. Results are JSON text unless noted; errors come back with
 - `tv_list`: saved profiles and the default profile.
 - `tv_discover`: `timeout_ms?`; SSDP search, keeps answers whose SERVER header names webOS so
   other LAN media devices are not reported.
-- `tv_pair`: `host`, `name?`, `mac?`; prompts on the TV, stores the client key and profile.
+- `tv_pair`: `host` (a private, loopback, link-local or `.local` address; other hosts are
+  refused), `name?`, `mac?`; prompts on the TV, stores the client key and profile.
 - `tv_forget`: `name`; removes a saved profile.
 
 ## Apps and content
@@ -57,9 +58,9 @@ are community-reported and unverified on every firmware. Read the app's own temp
 
 ## Capture
 
-- `tv_screenshot`: `save_path?`; returns image content (960x540 JPEG). `save_path` must be an
-  absolute path and writes the file on the machine running the server. The screenshot URL is
-  fetched only when it is https on the paired TV host, capped at 5 MB.
+- `tv_screenshot`: no arguments beyond `tv`; returns image content (960x540 JPEG). The server
+  writes no file. The screenshot URL is fetched only when it is https on the paired TV host,
+  capped at 5 MB.
 
 ## Audio, media, inputs, channels
 

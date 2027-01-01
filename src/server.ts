@@ -1,5 +1,3 @@
-import { writeFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -576,17 +574,12 @@ export function createServer(service = new TvService()): McpServer {
       title: "Capture the screen",
       description:
         "Capture the current TV screen as a 960x540 JPEG and return it as image content. " +
-        "DRM-protected video may render black; app interfaces render normally.",
-      inputSchema: {
-        tv: tvParam,
-        save_path: z
-          .string()
-          .optional()
-          .describe("Optional absolute file path on this machine to also write"),
-      },
-      annotations: WRITE,
+        "DRM-protected video may render black; app interfaces render normally. The server " +
+        "writes no file; save the returned image with your own client if needed.",
+      inputSchema: { tv: tvParam },
+      annotations: READ,
     },
-    ({ tv, save_path }) =>
+    ({ tv }) =>
       run(async () => {
         const { client } = service.get(tv);
         const res = await client.request("tv/executeOneShot");
@@ -595,21 +588,10 @@ export function createServer(service = new TvService()): McpServer {
           throw new Error("TV did not return a screenshot URL");
         }
         const data = await fetchTvImage(uri, client.host);
-        if (save_path) {
-          if (!isAbsolute(save_path)) {
-            throw new Error("save_path must be an absolute path");
-          }
-          writeFileSync(save_path, data);
-        }
         return {
           content: [
             { type: "image", data: data.toString("base64"), mimeType: "image/jpeg" },
-            {
-              type: "text",
-              text: save_path
-                ? `960x540 JPEG screenshot saved to ${save_path}`
-                : "960x540 JPEG screenshot",
-            },
+            { type: "text", text: "960x540 JPEG screenshot" },
           ],
         } satisfies CallToolResult;
       }),

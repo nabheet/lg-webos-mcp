@@ -39,6 +39,24 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new SsapError(`Timed out after ${ms} ms: ${label}`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
 export class SsapClient {
   readonly host: string;
   key?: string;
@@ -92,16 +110,19 @@ export class SsapClient {
     payload: Record<string, unknown> = {},
     timeoutMs?: number,
   ): Promise<Record<string, unknown>> {
-    await this.connect();
+    const timeout = timeoutMs ?? this.requestTimeoutMs;
+    // One deadline covers connecting, registration and the request itself.
+    const deadline = Date.now() + timeout;
+    await withTimeout(this.connect(), timeout, `connect to the TV (${uri})`);
+    const remaining = Math.max(1, deadline - Date.now());
     const id = String(this.nextId);
     this.nextId += 1;
     const fullUri = uri.startsWith("ssap://") ? uri : `ssap://${uri}`;
-    const timeout = timeoutMs ?? this.requestTimeoutMs;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new SsapError(`Request timed out after ${timeout} ms: ${uri}`));
-      }, timeout);
+      }, remaining);
       this.pending.set(id, { resolve, reject, timer });
       this.sendRaw({ id, type: "request", uri: fullUri, payload });
     });
@@ -345,11 +366,23 @@ export class SsapClient {
 
   private async openPointerSocket(): Promise<WebSocket> {
     const res = await this.request("com.webos.service.networkinput/getPointerInputSocket");
-    const path = String(res.socketPath ?? "");
-    if (!path) {
+    const raw = String(res.socketPath ?? "");
+    if (!raw) {
       throw new SsapError("TV did not return a pointer socket path");
     }
-    const socket = new WebSocket(path, { rejectUnauthorized: false, handshakeTimeout: 5_000 });
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new SsapError(`Invalid pointer socket path: ${raw}`);
+    }
+    if (parsed.protocol !== "wss:" || parsed.hostname !== this.host.toLowerCase()) {
+      throw new SsapError(`Pointer socket is not on the paired TV host: ${raw}`);
+    }
+    const socket = new WebSocket(parsed.toString(), {
+      rejectUnauthorized: false,
+      handshakeTimeout: 5_000,
+    });
     await new Promise<void>((resolve, reject) => {
       socket.once("open", () => resolve());
       socket.once("error", (error) =>

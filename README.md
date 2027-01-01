@@ -58,8 +58,8 @@ Claude Desktop, OpenCode, or any JSON MCP config:
 | NetCast (pre-webOS)      | not supported | No SSAP interface                                 |
 
 - "Tested" means exercised live on a 2024 webOS 24 TV. "Expected" means the SSAP endpoints
-  exist per Home Assistant's webOS integration (webOS 2.0 and above) and LG's API docs, but
-  were not exercised here.
+  exist per the [Home Assistant webOS TV integration](https://www.home-assistant.io/integrations/webostv/)
+  ("webOS 2.0 and above") and LG's API docs, but were not exercised here.
 - Deep-link play (`tv_play` with `contentId` or `params`) needs webOS 4.0 or newer, the
   version that introduced the deep-link launch parameters.
 - Panel off and on (`tv_power` `screen_off`, `screen_on`) call the webOS 4.0+ `tvpower`
@@ -154,10 +154,13 @@ boundaries: [docs/DESIGN.md](docs/DESIGN.md).
 - A TV in standby closes paired connections. Use `tv_power` action `on` (needs a saved MAC)
   or the remote to wake it first.
 - Renting or buying is never confirmed by the server: `tv_play` opens a title page at most.
-- `tv_screenshot` with `save_path` writes the file you name (an absolute path) on the machine
-  running the server.
-- The connection is TLS only (`wss://host:3001`); the stored client key is never sent over
-  plaintext.
+- `tv_screenshot` returns image content only; the server writes no files beyond its config.
+  The screenshot URL is fetched only when it is https on the paired TV host, capped at 5 MB.
+- The connection is TLS only (`wss://host:3001`). The TV presents a self-signed certificate
+  and webOS offers no CA, so the server accepts it without verification: TLS hides the
+  stored client key from passive sniffing on the LAN, but the trusted boundary is your local
+  network. `tv_pair` refuses hosts outside private, loopback, link-local or `.local`
+  addresses.
 
 ## License
 

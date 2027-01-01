@@ -16,6 +16,11 @@ describe("resolveAppIds", () => {
   it("passes unknown names through lowercased", () => {
     expect(resolveAppIds("MyApp")).toEqual(["myapp"]);
   });
+
+  it("does not treat inherited object keys as aliases", () => {
+    expect(resolveAppIds("constructor")).toEqual(["constructor"]);
+    expect(resolveAppIds("__proto__")).toEqual(["__proto__"]);
+  });
 });
 
 describe("buildDeepLink", () => {

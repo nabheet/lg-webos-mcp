@@ -44,7 +44,8 @@ const APP_ALIASES: Record<string, string[]> = {
 // Resolves a display name or app id to candidate app ids in launch order.
 export function resolveAppIds(nameOrId: string): string[] {
   const trimmed = nameOrId.trim();
-  const alias = APP_ALIASES[trimmed.toLowerCase()];
+  const lower = trimmed.toLowerCase();
+  const alias = Object.hasOwn(APP_ALIASES, lower) ? APP_ALIASES[lower] : undefined;
   if (alias) {
     return [...alias];
   }

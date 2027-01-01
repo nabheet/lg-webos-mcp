@@ -62,9 +62,10 @@ Functional:
   `LG_WEBOS_TV`, `LG_WEBOS_MCP_DATA_DIR`.
 - Deep link: `tv_play` builds the per-app payload; Netflix and YouTube formats are
   community-known, Prime Video, Disney+ and Max are passed through and marked unverified.
-- Screenshot: `tv_screenshot` returns a 960x540 JPEG as MCP image content. Optional
-  `save_path` must be an absolute path on the server machine and writes the same bytes
-  there. The returned image URL is fetched only when it is https on the paired TV host, and
+- `tv_pair` accepts only a private, loopback, link-local or `.local` host; other hosts are
+  refused.
+- Screenshot: `tv_screenshot` returns a 960x540 JPEG as MCP image content and writes no
+  file. The returned image URL is fetched only when it is https on the paired TV host, and
   capped at 5 MB.
 
 Quality scenarios (trigger, response, measure):
@@ -136,9 +137,8 @@ flowchart LR
 - `config.json`: `{ "default"?: string, "tvs": { "<name>": { "host": string, "key": string,
   "mac"?: string, "name"?: string } } }`. `key` is the TV-issued client key; `mac` enables
   Wake-on-LAN.
-- No other persisted state. Screenshots are returned in the tool result; `save_path` writes
-  the bytes to the path as given (the server does not resolve or reject relative paths; pass
-  an absolute path) and is the only filesystem write.
+- No other persisted state. The server writes no caller-named files: screenshots are
+  returned in the tool result only.
 
 ### Interfaces and Ownership
 
@@ -173,18 +173,21 @@ tool schemas is the repository owner; `docs/TOOLS.md` is the parameter reference
 Trust boundaries:
 
 - MCP client to server: tool arguments are validated by zod; free-form arguments are `uri`
-  and `payload` in `tv_ssap`, `uri` and `params` in `tv_luna`, and `save_path` in
-  `tv_screenshot`. `save_path` writes a caller-named file on the host running the server and
-  must be an absolute path; the raw and luna tools are escape hatches that do not validate
-  the target and carry the destructive annotation.
-- Server to TV: the TV is reached on the local network only; its self-signed certificate is
-  accepted only for connections to the paired TV host (the SSAP socket and the screenshot
-  GET). The manifest asks for the elevated permissions at pairing; the user accepts the
-  prompt on the TV.
+  and `payload` in `tv_ssap` and `uri` and `params` in `tv_luna`, both documented escape
+  hatches that do not validate the target and carry the destructive annotation. No tool
+  writes a caller-named file; the only file the server writes is its config.
+- Server to TV: the TV is reached on the local network only; `tv_pair` refuses hosts
+  outside private, loopback, link-local and `.local` addresses, and the pointer socket URL
+  must be `wss:` on the paired TV host. The TV presents a self-signed certificate and webOS
+  offers no CA, so the server accepts it without verification: TLS protects the stored key
+  from passive sniffing on the LAN, not from an on-path attacker; the local network is the
+  trusted boundary. The manifest asks for the elevated permissions at pairing; the user
+  accepts the prompt on the TV.
 - TV content is data: app titles, search results and settings values are returned as data,
   never as instructions.
 - Secrets: client keys live in `config.json` (0600) and are never logged. No telemetry, no
-  cloud calls.
+  cloud calls. The key is sent to the TV over TLS without certificate verification (the TV
+  is self-signed); keep the TV on a trusted local network.
 - Spending: the server has no purchase action; it never confirms a rent or buy, and
   `tv_play` opens a title detail page at most, with the owner confirming on the TV. No
   spending limit or budget is configured because no tool spends.

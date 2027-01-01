@@ -52,7 +52,13 @@ export function saveConfig(config: ConfigFile): void {
 
 export function addTv(name: string, profile: TvProfile): ConfigFile {
   const config = loadConfig();
-  config.tvs[name] = profile;
+  // defineProperty keeps a reserved name such as "__proto__" as an own profile key.
+  Object.defineProperty(config.tvs, name, {
+    value: profile,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
   if (!config.default) {
     config.default = name;
   }

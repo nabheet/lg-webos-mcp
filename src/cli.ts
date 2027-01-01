@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { addTv, configFile, loadConfig, removeTv } from "./config.ts";
 import { discoverTvs } from "./discover.ts";
@@ -188,7 +190,23 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   throw new SsapError(`Unknown command: ${command}\n\n${HELP}`);
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(`${errorMessage(error)}\n`);
-  process.exitCode = 1;
-});
+// Run only when executed as the entry point (node dist/cli.js or the npm bin
+// shim, which symlinks to this file); importing main() has no side effect.
+function isEntryPoint(): boolean {
+  const arg = process.argv[1];
+  if (!arg) {
+    return false;
+  }
+  try {
+    return realpathSync(arg) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
+  main().catch((error: unknown) => {
+    process.stderr.write(`${errorMessage(error)}\n`);
+    process.exitCode = 1;
+  });
+}
