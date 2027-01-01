@@ -12,8 +12,9 @@ take no `tv` argument. Results are JSON text unless noted; errors come back with
 - `tv_list`: saved profiles and the default profile.
 - `tv_discover`: `timeout_ms?`; SSDP search, keeps answers whose SERVER header names webOS so
   other LAN media devices are not reported.
-- `tv_pair`: `host` (a private, loopback, link-local or `.local` address; other hosts are
-  refused), `name?`, `mac?`; prompts on the TV, stores the client key and profile.
+- `tv_pair`: `host` (resolved once; refused unless it resolves to a private, loopback,
+  link-local or unique-local address; the connection goes to that resolved address), `name?`,
+  `mac?`; prompts on the TV, stores the client key and profile.
 - `tv_forget`: `name`; removes a saved profile.
 
 ## Apps and content

@@ -903,9 +903,16 @@ export function createServer(service = new TvService()): McpServer {
           let active = false;
           // Bounded wait: at most 25 s total, request time inside the remaining time.
           const deadline = Date.now() + 25_000;
-          while (Date.now() < deadline && !active) {
-            await sleep(Math.min(1000, deadline - Date.now()));
-            const remaining = Math.max(500, deadline - Date.now());
+          while (!active) {
+            const beforeSleep = deadline - Date.now();
+            if (beforeSleep <= 0) {
+              break;
+            }
+            await sleep(Math.min(1000, beforeSleep));
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+              break;
+            }
             try {
               const res = await service
                 .get(tv)

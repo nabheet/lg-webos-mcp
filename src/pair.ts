@@ -20,20 +20,34 @@ export function isLocalAddress(address: string): boolean {
   );
 }
 
-export async function assertLocalHost(host: string): Promise<void> {
-  const lower = host.toLowerCase();
-  if (lower === "localhost" || lower.endsWith(".local")) {
-    return;
+// Resolves the host once and returns the address to connect to, refusing any
+// address outside private, loopback, link-local or unique-local ranges. The
+// caller connects to the returned address, so DNS cannot rebind the destination.
+export async function resolveLocalHost(host: string): Promise<string> {
+  const literal = bareHost(host);
+  if (isIP(literal) !== 0) {
+    if (!isLocalAddress(literal)) {
+      throw new SsapError(`Refusing to pair with a non-local address: ${host}`);
+    }
+    return literal;
   }
   let address: string;
   try {
-    ({ address } = await lookup(lower));
+    ({ address } = await lookup(literal));
   } catch {
     throw new SsapError(`Cannot resolve TV host: ${host}`);
   }
   if (!isLocalAddress(address)) {
     throw new SsapError(`Refusing to pair with a non-local address: ${host}`);
   }
+  return address;
+}
+
+function bareHost(host: string): string {
+  return host
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
 }
 
 export interface SystemSettingsInfo {
@@ -75,9 +89,10 @@ export interface PairResult {
 
 // Pairs with a TV: the TV shows an accept prompt and returns a client key.
 export async function pairHost(host: string, timeoutMs = 65_000): Promise<PairResult> {
-  await assertLocalHost(host);
+  // Connect to the validated resolved address, not the hostname.
+  const address = await resolveLocalHost(host);
   let key: string | undefined;
-  const client = new SsapClient(host, undefined, {
+  const client = new SsapClient(address, undefined, {
     pairingTimeoutMs: timeoutMs,
     onKey: (value) => {
       key = value;

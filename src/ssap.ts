@@ -39,6 +39,15 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// IPv6 literals need brackets in a URL authority; comparisons strip them.
+function urlHost(host: string): string {
+  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+}
+
+function bareHost(host: string): string {
+  return host.replace(/^\[|\]$/g, "").toLowerCase();
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -104,6 +113,15 @@ export class SsapClient {
     }
   }
 
+  // Aborts an in-flight connect/registration (used when a caller's deadline expires).
+  private cancelConnect(): void {
+    this.finishRegister(new SsapError("Connection attempt cancelled"));
+    this.resetSocket();
+    if (this.ws) {
+      this.ws = null;
+    }
+  }
+
   // Sends one SSAP request and resolves with the response payload.
   async request(
     uri: string,
@@ -113,7 +131,14 @@ export class SsapClient {
     const timeout = timeoutMs ?? this.requestTimeoutMs;
     // One deadline covers connecting, registration and the request itself.
     const deadline = Date.now() + timeout;
-    await withTimeout(this.connect(), timeout, `connect to the TV (${uri})`);
+    try {
+      await withTimeout(this.connect(), timeout, `connect to the TV (${uri})`);
+    } catch (error) {
+      // The wrapper timed out or connect failed: drop the socket so no half-open
+      // connection or registration waiter survives the caller's deadline.
+      this.cancelConnect();
+      throw error;
+    }
     const remaining = Math.max(1, deadline - Date.now());
     const id = String(this.nextId);
     this.nextId += 1;
@@ -197,7 +222,7 @@ export class SsapClient {
     let lastError: Error | null = null;
     for (const endpoint of this.endpoints) {
       const scheme = endpoint.tls ? "wss" : "ws";
-      const url = `${scheme}://${this.host}:${endpoint.port}`;
+      const url = `${scheme}://${urlHost(this.host)}:${endpoint.port}`;
       try {
         await this.openSocket(url);
         await this.register();
@@ -376,7 +401,7 @@ export class SsapClient {
     } catch {
       throw new SsapError(`Invalid pointer socket path: ${raw}`);
     }
-    if (parsed.protocol !== "wss:" || parsed.hostname !== this.host.toLowerCase()) {
+    if (parsed.protocol !== "wss:" || bareHost(parsed.hostname) !== bareHost(this.host)) {
       throw new SsapError(`Pointer socket is not on the paired TV host: ${raw}`);
     }
     const socket = new WebSocket(parsed.toString(), {
@@ -417,7 +442,7 @@ export function fetchTvImage(
       reject(new SsapError(`Invalid screenshot URL: ${url}`));
       return;
     }
-    if (parsed.protocol !== "https:" || parsed.hostname !== host) {
+    if (parsed.protocol !== "https:" || bareHost(parsed.hostname) !== bareHost(host)) {
       reject(new SsapError(`Screenshot URL is not on the paired TV host (${host}): ${url}`));
       return;
     }

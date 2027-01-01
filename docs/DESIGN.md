@@ -62,8 +62,11 @@ Functional:
   `LG_WEBOS_TV`, `LG_WEBOS_MCP_DATA_DIR`.
 - Deep link: `tv_play` builds the per-app payload; Netflix and YouTube formats are
   community-known, Prime Video, Disney+ and Max are passed through and marked unverified.
-- `tv_pair` accepts only a private, loopback, link-local or `.local` host; other hosts are
-  refused.
+- `tv_pair` resolves the host once, refuses unless it is a private, loopback, link-local or
+  unique-local address, and connects to that resolved address.
+- The only filesystem write is `config.json` (0600). TLS encrypts but does not authenticate
+  the TV (self-signed, no CA): the local network is the trusted boundary. Pointer socket
+  URLs must be `wss:` on the paired host.
 - Screenshot: `tv_screenshot` returns a 960x540 JPEG as MCP image content and writes no
   file. The returned image URL is fetched only when it is https on the paired TV host, and
   capped at 5 MB.
@@ -137,8 +140,8 @@ flowchart LR
 - `config.json`: `{ "default"?: string, "tvs": { "<name>": { "host": string, "key": string,
   "mac"?: string, "name"?: string } } }`. `key` is the TV-issued client key; `mac` enables
   Wake-on-LAN.
-- No other persisted state. The server writes no caller-named files: screenshots are
-  returned in the tool result only.
+- No other persisted state and no caller-named file writes: screenshots are returned in the
+  tool result only.
 
 ### Interfaces and Ownership
 
@@ -176,8 +179,9 @@ Trust boundaries:
   and `payload` in `tv_ssap` and `uri` and `params` in `tv_luna`, both documented escape
   hatches that do not validate the target and carry the destructive annotation. No tool
   writes a caller-named file; the only file the server writes is its config.
-- Server to TV: the TV is reached on the local network only; `tv_pair` refuses hosts
-  outside private, loopback, link-local and `.local` addresses, and the pointer socket URL
+- Server to TV: the TV is reached on the local network only; `tv_pair` resolves the host
+  once, refuses addresses outside private, loopback, link-local and unique-local ranges,
+  and connects to that resolved address; the pointer socket URL
   must be `wss:` on the paired TV host. The TV presents a self-signed certificate and webOS
   offers no CA, so the server accepts it without verification: TLS protects the stored key
   from passive sniffing on the LAN, not from an on-path attacker; the local network is the
