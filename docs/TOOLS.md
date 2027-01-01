@@ -17,7 +17,8 @@ default profile. Results are JSON text unless noted; errors come back with `isEr
 - `tv_apps` — `all?`; launch points by default, `all: true` lists every installed app.
 - `tv_app` — `app`; app info including `deeplinkingParams`.
 - `tv_launch` — `app`, `content_id?`, `params?`; launches by app id or display name.
-- `tv_play` — `app`, `content_id`; deep-link launch using the app's content format.
+- `tv_play` — `app`, `content_id`; deep-link launch using the app's content format; needs
+  webOS 4.0 or newer.
 - `tv_close` — `app?`; closes the named app or the foreground app.
 - `tv_search` — `query`; universal search, returns the raw result payload.
 
@@ -76,4 +77,4 @@ are community-reported and unverified on every firmware. Read the app's own temp
 ## Power
 
 - `tv_power` — `action` (on, off, screen_off, screen_on). `on` sends Wake-on-LAN and waits up
-  to 25 seconds for the TV.
+  to 25 seconds for the TV. `screen_off` and `screen_on` need webOS 4.0 or newer.

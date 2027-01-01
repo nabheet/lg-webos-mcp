@@ -48,6 +48,29 @@ Claude Desktop, OpenCode, or any JSON MCP config:
 }
 ```
 
+## Supported webOS versions
+
+| webOS version            | Status        | Notes                                             |
+| ------------------------ | ------------- | ------------------------------------------------- |
+| webOS 24 (2024 models)   | tested        | Live checks listed under Notes and limits         |
+| webOS 25 and 26 (2025+)  | expected      | Same SSAP API; unsigned manifest targets this era |
+| webOS 2.0 to 6.0, 22, 23 | expected      | Core calls; manifest and deep links not checked   |
+| NetCast (pre-webOS)      | not supported | No SSAP interface                                 |
+
+- "Tested" means exercised live on a 2024 webOS 24 TV. "Expected" means the SSAP endpoints
+  exist per Home Assistant's webOS integration (webOS 2.0 and above) and LG's API docs, but
+  were not exercised here.
+- Deep-link play (`tv_play` with `contentId` or `params`) needs webOS 4.0 or newer, the
+  version that introduced the deep-link launch parameters.
+- Panel off and on (`tv_power` `screen_off`, `screen_on`) call the webOS 4.0+ `tvpower`
+  endpoints; older TVs use different endpoints that are not implemented.
+- The unsigned registration manifest targets current firmware (webOS 24 and later, after LG
+  began rejecting the signed `com.lge.test` certificate). On webOS 2.0 to 6.0 it is
+  unverified.
+- The TV must allow network control: enable LG Connect Apps in the network settings (older
+  models) or Mobile TV On (newer models). Wake-on-LAN needs Mobile TV On / Turn on via Wi-Fi
+  (webOS 3.0 and newer).
+
 ## Pair a TV
 
 ```sh

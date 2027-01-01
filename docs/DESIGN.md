@@ -81,6 +81,11 @@ Quality scenarios (trigger, response, measure):
 5. Unknown app: `tv_launch` and `tv_play` fail with the app name and the ids attempted.
    Measure: unit test on `resolveAppIds` plus a live call with an unknown name.
 
+Supported webOS versions: tested on webOS 24 (2024 models); expected on webOS 2.0 and above
+for core SSAP calls ([README.md](../README.md) "Supported webOS versions"). Deep-link play
+needs webOS 4.0 or newer; panel off and on call the webOS 4.0+ `tvpower` endpoints; the
+unsigned manifest is unverified before webOS 24; NetCast TVs are not supported.
+
 Constraints:
 
 - Node.js 22 or newer; TypeScript; dependencies limited to `@modelcontextprotocol/sdk`, `ws`,
