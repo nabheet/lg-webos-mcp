@@ -49,6 +49,9 @@ WebSocket server on 127.0.0.1.
   as tested.
 - `tv_luna` is fire-and-forget: the TV returns no result for the luna call.
 - `tv_setting` may need two calls: direct settings write, then the luna bridge.
+- The connection is TLS only (`wss://host:3001`); the stored client key is never sent over
+  plaintext. The screenshot URL is fetched only when it is https on the paired TV host, with
+  a 5 MB cap. `tv_screenshot` `save_path` must be an absolute path.
 - Publishing is npm trusted publishing from `ci.yml`; keep that filename.
 - Never put the owner's real device values in code, tests, docs or examples
   (LAN IP, MAC address, exact model, serial, device name). Use synthetic values

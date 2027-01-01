@@ -1,4 +1,3 @@
-import http from "node:http";
 import https from "node:https";
 import WebSocket from "ws";
 import { buildRegisterMessage, REGISTER_ID } from "./manifest.ts";
@@ -29,10 +28,8 @@ interface RegisterWaiter {
   timer: NodeJS.Timeout;
 }
 
-const DEFAULT_ENDPOINTS: Endpoint[] = [
-  { port: 3001, tls: true },
-  { port: 3000, tls: false },
-];
+// TLS only: the stored client key is never sent over plaintext ws://.
+const DEFAULT_ENDPOINTS: Endpoint[] = [{ port: 3001, tls: true }];
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -112,6 +109,9 @@ export class SsapClient {
 
   // Remote key press through the pointer input socket.
   async pressButton(name: string, delayMs = 150): Promise<void> {
+    if (!/^[A-Za-z0-9_]+$/.test(name)) {
+      throw new SsapError(`Invalid key name: ${name}`);
+    }
     const socket = await this.openPointerSocket();
     try {
       socket.send(`type:button\nname:${name}\n\n`);
@@ -368,22 +368,43 @@ function describeClose(code: number, reason: string): string {
   return reason ? `${code} ${reason}` : String(code);
 }
 
-export function fetchInsecure(url: string, timeoutMs = 10_000): Promise<Buffer> {
+// Fetches the screenshot JPEG from the TV only: https, same host as the paired
+// TV, and bounded size. The TV's self-signed certificate is accepted for it.
+export function fetchTvImage(
+  url: string,
+  host: string,
+  timeoutMs = 10_000,
+  maxBytes = 5_000_000,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const isHttps = url.startsWith("https:");
-    const client = isHttps ? https : http;
-    const options: https.RequestOptions = { timeout: timeoutMs };
-    if (isHttps) {
-      options.rejectUnauthorized = false;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      reject(new SsapError(`Invalid screenshot URL: ${url}`));
+      return;
     }
-    const request = client.get(url, options, (response) => {
+    if (parsed.protocol !== "https:" || parsed.hostname !== host) {
+      reject(new SsapError(`Screenshot URL is not on the paired TV host (${host}): ${url}`));
+      return;
+    }
+    const options: https.RequestOptions = { timeout: timeoutMs, rejectUnauthorized: false };
+    const request = https.get(url, options, (response) => {
       if (response.statusCode !== 200) {
         response.resume();
         reject(new SsapError(`HTTP ${response.statusCode} for ${url}`));
         return;
       }
       const chunks: Buffer[] = [];
-      response.on("data", (chunk: Buffer) => chunks.push(chunk));
+      let total = 0;
+      response.on("data", (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          request.destroy(new SsapError(`Screenshot exceeds ${maxBytes} bytes`));
+          return;
+        }
+        chunks.push(chunk);
+      });
       response.on("end", () => resolve(Buffer.concat(chunks)));
       response.on("error", (error: Error) => reject(new SsapError(error.message)));
     });

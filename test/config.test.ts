@@ -26,27 +26,27 @@ describe("config", () => {
   });
 
   it("stores a TV and makes the first one the default", () => {
-    addTv("living-room", { host: "192.168.1.10", key: "k1" });
-    addTv("bedroom", { host: "192.168.1.11", key: "k2" });
+    addTv("living-room", { host: "192.0.2.10", key: "k1" });
+    addTv("bedroom", { host: "192.0.2.11", key: "k2" });
     const config = loadConfig();
     expect(config.default).toBe("living-room");
     expect(Object.keys(config.tvs)).toEqual(["living-room", "bedroom"]);
   });
 
   it("resolves the default TV, a named TV, and env overrides", () => {
-    addTv("living-room", { host: "192.168.1.10", key: "k1", mac: "AA:BB:CC:DD:EE:FF" });
-    expect(resolveTv().host).toBe("192.168.1.10");
+    addTv("living-room", { host: "192.0.2.10", key: "k1", mac: "AA:BB:CC:DD:EE:FF" });
+    expect(resolveTv().host).toBe("192.0.2.10");
     expect(resolveTv().mac).toBe("AA:BB:CC:DD:EE:FF");
 
-    process.env.LG_WEBOS_HOST = "10.0.0.5";
+    process.env.LG_WEBOS_HOST = "192.0.2.5";
     process.env.LG_WEBOS_KEY = "env-key";
-    expect(resolveTv()).toEqual({ name: "env", host: "10.0.0.5", key: "env-key", mac: undefined });
-    expect(resolveTv("living-room").host).toBe("192.168.1.10");
+    expect(resolveTv()).toEqual({ name: "env", host: "192.0.2.5", key: "env-key", mac: undefined });
+    expect(resolveTv("living-room").host).toBe("192.0.2.10");
   });
 
   it("removes a TV and moves the default", () => {
-    addTv("living-room", { host: "192.168.1.10", key: "k1" });
-    addTv("bedroom", { host: "192.168.1.11", key: "k2" });
+    addTv("living-room", { host: "192.0.2.10", key: "k1" });
+    addTv("bedroom", { host: "192.0.2.11", key: "k2" });
     const config = removeTv("living-room");
     expect(config.default).toBe("bedroom");
     expect(Object.keys(config.tvs)).toEqual(["bedroom"]);

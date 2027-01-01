@@ -1,7 +1,19 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { type WebSocket, WebSocketServer } from "ws";
-import { SsapClient } from "../src/ssap.ts";
+import { fetchTvImage, SsapClient } from "../src/ssap.ts";
+
+describe("fetchTvImage", () => {
+  it("rejects URLs that are not https on the paired TV host", async () => {
+    await expect(fetchTvImage("http://192.0.2.10/x.jpg", "192.0.2.10")).rejects.toThrow(
+      /not on the paired TV host/,
+    );
+    await expect(fetchTvImage("https://example.com/x.jpg", "192.0.2.10")).rejects.toThrow(
+      /not on the paired TV host/,
+    );
+    await expect(fetchTvImage("not a url", "192.0.2.10")).rejects.toThrow(/Invalid screenshot URL/);
+  });
+});
 
 interface FakeTvOptions {
   mode?: "pair" | "keyed" | "reject" | "standby";

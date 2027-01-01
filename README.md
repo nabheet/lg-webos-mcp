@@ -90,7 +90,8 @@ Environment overrides: `LG_WEBOS_HOST`, `LG_WEBOS_KEY`, `LG_WEBOS_MAC`, `LG_WEBO
 
 ## Tools
 
-Every tool takes an optional `tv` profile name; without it the default profile is used.
+Every TV-control tool takes an optional `tv` profile name; without it the default profile is
+used. The profile tools `tv_list`, `tv_discover`, `tv_pair` and `tv_forget` take none.
 Full parameter reference: [docs/TOOLS.md](docs/TOOLS.md); design, tool matrix and trust
 boundaries: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -153,7 +154,10 @@ boundaries: [docs/DESIGN.md](docs/DESIGN.md).
 - A TV in standby closes paired connections. Use `tv_power` action `on` (needs a saved MAC)
   or the remote to wake it first.
 - Renting or buying is never confirmed by the server: `tv_play` opens a title page at most.
-- `tv_screenshot` with `save_path` writes the file you name on the machine running the server.
+- `tv_screenshot` with `save_path` writes the file you name (an absolute path) on the machine
+  running the server.
+- The connection is TLS only (`wss://host:3001`); the stored client key is never sent over
+  plaintext.
 
 ## License
 

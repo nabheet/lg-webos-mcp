@@ -188,10 +188,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   throw new SsapError(`Unknown command: ${command}\n\n${HELP}`);
 }
 
-const invokedDirectly = process.argv[1]?.endsWith("cli.js") || process.argv[1]?.endsWith("cli.ts");
-if (invokedDirectly) {
-  main().catch((error: unknown) => {
-    process.stderr.write(`${errorMessage(error)}\n`);
-    process.exitCode = 1;
-  });
-}
+main().catch((error: unknown) => {
+  process.stderr.write(`${errorMessage(error)}\n`);
+  process.exitCode = 1;
+});

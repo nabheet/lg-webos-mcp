@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { addTv, loadConfig, removeTv, resolveTv } from "./config.ts";
 import { buildDeepLink, resolveAppIds } from "./deeplinks.ts";
 import { discoverTvs } from "./discover.ts";
 import { extractSettingsInfo, pairHost } from "./pair.ts";
-import { errorMessage, fetchInsecure } from "./ssap.ts";
+import { errorMessage, fetchTvImage } from "./ssap.ts";
 import { TvService } from "./tv.ts";
 import { VERSION } from "./version.ts";
 import { wakeOnLan } from "./wol.ts";
@@ -175,7 +176,10 @@ export function createServer(service = new TvService()): McpServer {
         "Pair with a TV at a host or IP address. The TV shows a permission prompt; accept it, " +
         "then the client key is stored under the given (or detected) name.",
       inputSchema: {
-        host: z.string().describe("TV IP address or hostname"),
+        host: z
+          .string()
+          .regex(/^[A-Za-z0-9.:-]+$/, "host must be an IP address or hostname")
+          .describe("TV IP address or hostname"),
         name: z.string().optional().describe("Profile name; defaults to the TV device name"),
         mac: z.string().optional().describe("MAC address for Wake-on-LAN"),
       },
@@ -377,6 +381,16 @@ export function createServer(service = new TvService()): McpServer {
         try {
           return { closed: id, response: await client.request("system.launcher/close", { id }) };
         } catch (error) {
+          // Fallback paths close the app that is in front, so only use them when the
+          // requested app is the foreground app.
+          const info = await client.request("com.webos.applicationManager/getForegroundAppInfo");
+          if (info.appId !== id) {
+            throw new Error(
+              `Close failed for ${id}: ${errorMessage(error)} (foreground app is ${String(
+                info.appId,
+              )})`,
+            );
+          }
           // The built-in browser refuses launcher close with 403; webapp/closeWebApp
           // closes the web app in front instead.
           try {
@@ -522,7 +536,16 @@ export function createServer(service = new TvService()): McpServer {
     {
       title: "Open a URL in the TV browser",
       description: "Open a web address in the TV's web browser.",
-      inputSchema: { tv: tvParam, url: z.string().url() },
+      inputSchema: {
+        tv: tvParam,
+        url: z
+          .string()
+          .url()
+          .refine(
+            (value) => /^https?:\/\//i.test(value),
+            "url must start with http:// or https://",
+          ),
+      },
       annotations: WRITE,
     },
     ({ tv, url }) =>
@@ -556,9 +579,12 @@ export function createServer(service = new TvService()): McpServer {
         "DRM-protected video may render black; app interfaces render normally.",
       inputSchema: {
         tv: tvParam,
-        save_path: z.string().optional().describe("Optional absolute file path to also write"),
+        save_path: z
+          .string()
+          .optional()
+          .describe("Optional absolute file path on this machine to also write"),
       },
-      annotations: READ,
+      annotations: WRITE,
     },
     ({ tv, save_path }) =>
       run(async () => {
@@ -568,8 +594,11 @@ export function createServer(service = new TvService()): McpServer {
         if (!uri) {
           throw new Error("TV did not return a screenshot URL");
         }
-        const data = await fetchInsecure(uri);
+        const data = await fetchTvImage(uri, client.host);
         if (save_path) {
+          if (!isAbsolute(save_path)) {
+            throw new Error("save_path must be an absolute path");
+          }
           writeFileSync(save_path, data);
         }
         return {
@@ -767,6 +796,15 @@ export function createServer(service = new TvService()): McpServer {
           });
           return { method: "direct", response };
         } catch (directError) {
+          // Fall back to the luna bridge only when the direct call was refused;
+          // a timeout or transport error is not a refusal.
+          if (
+            !/insufficient|denied|not supported|not allowed|403|401/i.test(
+              errorMessage(directError),
+            )
+          ) {
+            throw directError;
+          }
           try {
             const response = await client.luna("com.webos.settingsservice/setSystemSettings", {
               category,
@@ -811,13 +849,14 @@ export function createServer(service = new TvService()): McpServer {
       title: "Raw SSAP request",
       description:
         "Escape hatch: send any SSAP request uri (for example com.webos.applicationManager/" +
-        "listLaunchPoints) with a payload object and return the response payload.",
+        "listLaunchPoints) with a payload object and return the response payload. The uri " +
+        "is not validated; a raw write can change any TV state the TV allows.",
       inputSchema: {
         tv: tvParam,
         uri: z.string().min(1).describe("SSAP uri, with or without the ssap:// prefix"),
         payload: payloadParam,
       },
-      annotations: WRITE,
+      annotations: DESTRUCTIVE,
     },
     ({ tv, uri, payload }) =>
       run(async () => {
@@ -832,16 +871,17 @@ export function createServer(service = new TvService()): McpServer {
       title: "Call an internal luna service",
       description:
         "Call a luna:// service that SSAP does not expose, through the alerts API callback " +
-        "(fire-and-forget: the TV returns no result payload).",
+        "(fire-and-forget: the TV returns no result payload). The uri is not validated; a " +
+        "luna write can change TV state or remove apps.",
       inputSchema: {
         tv: tvParam,
         uri: z
           .string()
           .min(1)
-          .describe("luna service and method, e.g. com.webos.appinstaller/remove"),
+          .describe("luna service and method, e.g. com.webos.service.config/getConfigs"),
         params: payloadParam,
       },
-      annotations: WRITE,
+      annotations: DESTRUCTIVE,
     },
     ({ tv, uri, params }) =>
       run(async () => {
@@ -878,19 +918,26 @@ export function createServer(service = new TvService()): McpServer {
           }
           const wake = await wakeOnLan(profile.mac, profile.host);
           let state: unknown = null;
-          for (let index = 0; index < 25; index += 1) {
-            await sleep(1000);
+          let active = false;
+          // Bounded wait: at most 25 s total, request time inside the remaining time.
+          const deadline = Date.now() + 25_000;
+          while (Date.now() < deadline && !active) {
+            await sleep(Math.min(1000, deadline - Date.now()));
+            const remaining = Math.max(500, deadline - Date.now());
             try {
               const res = await service
                 .get(tv)
-                .client.request("com.webos.service.tvpower/power/getPowerState", {}, 4000);
+                .client.request("com.webos.service.tvpower/power/getPowerState", {}, remaining);
               state = res;
-              if (String(res.state ?? "").toLowerCase() === "active") {
-                break;
-              }
+              active = String(res.state ?? "").toLowerCase() === "active";
             } catch {
               // TV not answering yet while waking
             }
+          }
+          if (!active) {
+            throw new Error(
+              `TV did not report Active within 25 s after Wake-on-LAN: ${JSON.stringify(state)}`,
+            );
           }
           return { wake, state };
         }

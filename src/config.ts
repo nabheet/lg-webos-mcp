@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -46,6 +46,8 @@ export function loadConfig(): ConfigFile {
 export function saveConfig(config: ConfigFile): void {
   mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
   writeFileSync(configFile(), `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  // mode on write applies only to a new file; enforce it on existing files too
+  chmodSync(configFile(), 0o600);
 }
 
 export function addTv(name: string, profile: TvProfile): ConfigFile {
@@ -87,7 +89,7 @@ export function resolveTv(name?: string): ResolvedTv {
       "No TV configured. Run `lg-webos-mcp setup` or set LG_WEBOS_HOST and LG_WEBOS_KEY.",
     );
   }
-  const profile = config.tvs[chosen];
+  const profile = Object.hasOwn(config.tvs, chosen) ? config.tvs[chosen] : undefined;
   if (!profile) {
     const known = names.join(", ") || "none";
     throw new Error(`TV "${chosen}" is not configured. Configured TVs: ${known}.`);

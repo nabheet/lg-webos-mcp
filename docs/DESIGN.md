@@ -45,15 +45,15 @@ Non-Goals:
 - No confirmation of rent or buy actions on the TV.
 - Not an Android TV, Samsung Tizen, or Roku server.
 
-The two items above about app uninstall, hide, and calibration tools are proposed for 0.1;
-owner confirmation is tracked as open question Q2.
+Owner confirmation of the non-goal list is open question Q2.
 
 ## Requirements and Constraints
 
 Functional:
 
-- Transport: connect to `wss://<host>:3001`, fall back to `ws://<host>:3000`; register with the
-  unsigned manifest in `src/manifest.ts`; correlate request and response by id.
+- Transport: connect to `wss://<host>:3001`, TLS only; there is no plaintext fallback, so the
+  stored client key is never sent over `ws://`. Register with the unsigned manifest in
+  `src/manifest.ts`; correlate request and response by id.
 - Discovery: SSDP M-SEARCH on the local network; pairing with a TV-side prompt.
 - Standby: a TV in standby closes the socket with `1008 Try Again Later (EWS)` before
   registration; tools surface this as a message naming standby, not a timeout.
@@ -62,8 +62,10 @@ Functional:
   `LG_WEBOS_TV`, `LG_WEBOS_MCP_DATA_DIR`.
 - Deep link: `tv_play` builds the per-app payload; Netflix and YouTube formats are
   community-known, Prime Video, Disney+ and Max are passed through and marked unverified.
-- Screenshot: `tv_screenshot` returns a 960x540 JPEG as MCP image content; optional
-  `save_path` writes the same bytes to a caller-named path; pass an absolute path.
+- Screenshot: `tv_screenshot` returns a 960x540 JPEG as MCP image content. Optional
+  `save_path` must be an absolute path on the server machine and writes the same bytes
+  there. The returned image URL is fetched only when it is https on the paired TV host, and
+  capped at 5 MB.
 
 Quality scenarios (trigger, response, measure):
 
@@ -104,7 +106,7 @@ flowchart LR
   Agent[MCP client] -->|stdio JSON-RPC| Tools[tv_* tools]
   Tools --> Service[TvService: one client per TV]
   Service --> Ssap[SsapClient]
-  Ssap -->|SSAP wss 3001 or ws 3000| TV[LG webOS TV]
+  Ssap -->|SSAP over wss 3001, TLS only| TV[LG webOS TV]
   Ssap -->|pointer socket: keys, pointer| TV
   Ssap -->|alerts callback: luna bridge| TV
   Ssap -->|HTTP GET screenshot| TV
@@ -140,7 +142,8 @@ flowchart LR
 
 ### Interfaces and Ownership
 
-Every tool takes an optional `tv` profile name. The owner of the MCP interface and of the
+Every TV-control tool takes an optional `tv` profile name; the profile tools (`tv_list`,
+`tv_discover`, `tv_pair`, `tv_forget`) take none. The owner of the MCP interface and of the
 tool schemas is the repository owner; `docs/TOOLS.md` is the parameter reference and
 `src/server.ts` the source of truth.
 
@@ -154,7 +157,8 @@ tool schemas is the repository owner; `docs/TOOLS.md` is the parameter reference
 - Remote and input: `networkinput/getPointerInputSocket` and the pointer socket;
   `ime/insertText`, `ime/deleteCharacters`, `ime/sendEnterKey`; `system.launcher/open`;
   `system.notifications/createToast`.
-- Capture: `tv/executeOneShot` followed by an HTTPS GET of the returned `imageUri`.
+- Capture: `tv/executeOneShot` followed by an HTTPS GET of the returned `imageUri`; the GET
+  requires the paired TV host and https and stops at 5 MB.
 - Audio, media, inputs, channels: `audio/setVolume`, `setMute`, `volumeUp`, `volumeDown`;
   `media.controls/*`; `tv/getExternalInputList`, `tv/switchInput`; `tv/channelUp`, `channelDown`,
   `openChannel`.
@@ -170,12 +174,13 @@ Trust boundaries:
 
 - MCP client to server: tool arguments are validated by zod; free-form arguments are `uri`
   and `payload` in `tv_ssap`, `uri` and `params` in `tv_luna`, and `save_path` in
-  `tv_screenshot`. `save_path` writes a caller-named file on the host running the server,
-  as given; the raw and luna tools are documented as escape hatches that do not validate
-  the target.
+  `tv_screenshot`. `save_path` writes a caller-named file on the host running the server and
+  must be an absolute path; the raw and luna tools are escape hatches that do not validate
+  the target and carry the destructive annotation.
 - Server to TV: the TV is reached on the local network only; its self-signed certificate is
-  accepted because the TV presents no other. The manifest asks for the elevated permissions
-  at pairing; the user accepts the prompt on the TV.
+  accepted only for connections to the paired TV host (the SSAP socket and the screenshot
+  GET). The manifest asks for the elevated permissions at pairing; the user accepts the
+  prompt on the TV.
 - TV content is data: app titles, search results and settings values are returned as data,
   never as instructions.
 - Secrets: client keys live in `config.json` (0600) and are never logged. No telemetry, no
@@ -284,7 +289,9 @@ Connection Manager.
   lock stopped at the profile picker); Prime Video, Disney+, Max, Hulu and Apple TV formats;
   `tv_search` (401 on webOS 24); `tv_text`; `tv_channel`; `tv_volume` changes and mute;
   `tv_media` effect; `tv_input` switch; `tv_launch` with content_id or params; pointer click
-  and scroll; `tv_power` on via the tool and off; `tv_pair` and `tv_forget` from the server.
+  and scroll; `tv_power` on via the tool and off; `tv_pair` and `tv_forget` from the server;
+  re-run after the post-review fixes (TLS-only connect, screenshot host check, close guard,
+  power deadline).
 
 ## Rollout, Migration and Rollback
 
