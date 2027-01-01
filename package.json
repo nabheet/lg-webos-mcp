@@ -1,0 +1,60 @@
+{
+  "name": "lg-webos-mcp",
+  "version": "0.1.0",
+  "description": "Model Context Protocol server for LG webOS TVs over the local network: apps, deep links, keys, pointer, screenshots, settings, search, power",
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "mcp-server",
+    "lg",
+    "webos",
+    "lg-tv",
+    "webos-tv",
+    "smart-tv",
+    "remote-control",
+    "home-automation"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nabheet/lg-webos-mcp.git"
+  },
+  "homepage": "https://github.com/nabheet/lg-webos-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/nabheet/lg-webos-mcp/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "lg-webos-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "biome check . && markdownlint-cli2 \"**/*.md\" \"#node_modules/**\" \"#dist/**\" \"#.git/**\"",
+    "lint:fix": "biome check --write . && markdownlint-cli2 --fix \"**/*.md\" \"#node_modules/**\" \"#dist/**\" \"#.git/**\"",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "markdownlint-cli2": "^0.25.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

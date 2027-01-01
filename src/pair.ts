@@ -1,0 +1,68 @@
+import { SsapClient } from "./ssap.ts";
+
+export interface SystemSettingsInfo {
+  deviceName?: string;
+  mac?: string;
+}
+
+// Pulls the device name and a MAC address out of settings/currentSystemSettings.
+export function extractSettingsInfo(res: Record<string, unknown>): SystemSettingsInfo {
+  const out: SystemSettingsInfo = {};
+  const tvSettings = res.tvSettings as
+    | { settings?: { results?: Array<Record<string, unknown>> } }
+    | undefined;
+  for (const entry of tvSettings?.settings?.results ?? []) {
+    const settings = entry.settings as Record<string, unknown> | undefined;
+    if (entry.category === "network" && typeof settings?.deviceName === "string") {
+      out.deviceName = settings.deviceName;
+    }
+  }
+  const connection = res.connectionInfo as
+    | { wifiInfo?: { macAddress?: string }; wiredInfo?: { macAddress?: string } }
+    | undefined;
+  const wired = connection?.wiredInfo?.macAddress;
+  const wifi = connection?.wifiInfo?.macAddress;
+  const valid = (value?: string) => (value && value !== "00:00:00:00:00:00" ? value : undefined);
+  out.mac = valid(wired) ?? valid(wifi);
+  return out;
+}
+
+export function isMacAddress(value: string): boolean {
+  return /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(value);
+}
+
+export interface PairResult {
+  key: string;
+  deviceName?: string;
+  mac?: string;
+}
+
+// Pairs with a TV: the TV shows an accept prompt and returns a client key.
+export async function pairHost(host: string, timeoutMs = 65_000): Promise<PairResult> {
+  let key: string | undefined;
+  const client = new SsapClient(host, undefined, {
+    pairingTimeoutMs: timeoutMs,
+    onKey: (value) => {
+      key = value;
+    },
+  });
+  await client.connect();
+  if (!key) {
+    throw new Error("Pairing failed: the TV did not return a client key");
+  }
+  const result: PairResult = { key };
+  try {
+    const res = await client.request("settings/currentSystemSettings");
+    const info = extractSettingsInfo(res);
+    if (info.deviceName) {
+      result.deviceName = info.deviceName;
+    }
+    if (info.mac) {
+      result.mac = info.mac;
+    }
+  } catch {
+    // Device name and MAC are optional for pairing
+  }
+  client.close();
+  return result;
+}
