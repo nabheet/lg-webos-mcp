@@ -127,13 +127,25 @@ boundaries: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Notes and limits
 
-- Verified live on a 2024 LG webOS 24 TV at the endpoint level: pairing with the unsigned
-  manifest, app list, app info and deeplinking parameters, app launch, foreground app, remote
-  keys, pointer move and click, screenshot, power state, settings read, config read, and the
-  standby close (`1008 Try Again Later (EWS)`).
-- Not yet exercised live: `tv_play` deep links per app, `tv_search`, `tv_setting`, `tv_luna`,
-  `tv_volume`, `tv_media`, `tv_input`, `tv_channel`, `tv_text`, `tv_url`, `tv_toast`,
-  `tv_power` on, `tv_discover`, `tv_close`. Each is marked in `docs/DESIGN.md`.
+- Verified live on a 2024 LG webOS 24 TV: pairing with the unsigned manifest; `tv_status`,
+  `tv_info` (`update/getCurrentSWInformation` answers 401 and is reported per source),
+  `tv_apps`, `tv_app` (deeplinkingParams), `tv_volume` read, `tv_input` list, `tv_settings`
+  read, `tv_setting` (direct call refused, luna bridge accepted, read-back checked),
+  `tv_config`, `tv_ssap`, `tv_key`, `tv_pointer` move, `tv_toast`, `tv_screenshot`, `tv_url`
+  (browser launch accepted), `tv_close` (apps; browser via EXIT-key fallback), `tv_play`
+  launch for Netflix (opened the profile picker, profile lock on) and YouTube (app launched),
+  `tv_luna` (alerts accepted), `tv_media` pause accepted, `tv_power` screen_off and screen_on
+  (`turnOnScreen` answers 500, panelcontroller fallback turns the screen on), `tv_discover`
+  (returns only the LG TV).
+- Not yet verified live: a `tv_play` deep link reaching the title page inside the app
+  (Netflix stopped at the profile picker, YouTube title playback not confirmed); Prime Video,
+  Disney+, Max, Hulu and Apple TV formats; `tv_search` (answered 401 insufficient permissions
+  on webOS 24); `tv_text`; `tv_channel`; `tv_volume` and mute changes; `tv_media` effect;
+  `tv_input` switching; `tv_launch` with content_id or params; pointer click and scroll;
+  `tv_power` on via the tool (Wake-on-LAN worked from an external script) and off; `tv_pair`
+  and `tv_forget` from the server.
+- Manual live check: `npm run build && node scripts/live-check.mjs` drives the built server
+  over stdio and saves screenshots to `/tmp`.
 - Deep-link formats: Netflix and YouTube use community-known formats; Prime Video, Disney+
   and Max content targets pass through unverified. Read any app's `deeplinkingParams` with
   `tv_app`.

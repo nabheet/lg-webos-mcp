@@ -16,6 +16,7 @@ Global OpenCode rules apply in addition to this file.
 - `src/discover.ts`, `src/wol.ts`, `src/pair.ts`, `src/tv.ts`: SSDP discovery,
   Wake-on-LAN packet, pairing, per-TV client cache.
 - `test/`: vitest suites over a fake SSAP WebSocket server.
+- `scripts/live-check.mjs`: manual live check against the TV in the default profile.
 - `docs/TOOLS.md`: tool parameter reference.
 - `docs/DESIGN.md`: design doc: layers, tool-to-endpoint matrix, trust boundaries,
   verified and open live-check lists.

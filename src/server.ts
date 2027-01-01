@@ -374,7 +374,33 @@ export function createServer(service = new TvService()): McpServer {
         if (!id) {
           throw new Error("No app is in the foreground");
         }
-        return { closed: id, response: await client.request("system.launcher/close", { id }) };
+        try {
+          return { closed: id, response: await client.request("system.launcher/close", { id }) };
+        } catch (error) {
+          // The built-in browser refuses launcher close with 403; webapp/closeWebApp
+          // closes the web app in front instead.
+          try {
+            const response = await client.request("webapp/closeWebApp", {});
+            return { closed: id, method: "webapp/closeWebApp", response };
+          } catch (webError) {
+            // The browser app also refuses webapp/closeWebApp (403); its EXIT key closes it.
+            if (id === "com.webos.app.browser") {
+              await client.pressButton("EXIT");
+              return {
+                closed: id,
+                method: "EXIT key",
+                note: `launcher close: ${errorMessage(error)}; web app close: ${errorMessage(
+                  webError,
+                )}`,
+              };
+            }
+            throw new Error(
+              `Close failed for ${id}: ${errorMessage(error)}; web app close: ${errorMessage(
+                webError,
+              )}`,
+            );
+          }
+        }
       }),
   );
 
@@ -384,8 +410,8 @@ export function createServer(service = new TvService()): McpServer {
       title: "Search across apps",
       description:
         "Run the TV's universal content search for a title and return the raw results. " +
-        "Result shape depends on firmware; use tv_play to open a title afterwards. " +
-        "Experimental: some firmware answers 404 or an empty result.",
+        "Result shape depends on firmware; on the webOS 24 test TV the endpoint answered " +
+        "401 insufficient permissions. Use tv_launch or tv_play to open a title.",
       inputSchema: { tv: tvParam, query: z.string().min(1) },
       annotations: READ,
     },
@@ -875,7 +901,19 @@ export function createServer(service = new TvService()): McpServer {
         if (action === "screen_off") {
           return client.request("com.webos.service.tvpower/power/turnOffScreen");
         }
-        return client.request("com.webos.service.tvpower/power/turnOnScreen");
+        try {
+          return await client.request("com.webos.service.tvpower/power/turnOnScreen");
+        } catch (error) {
+          // turnOnScreen answers 500 on the reference TV; the panel controller
+          // endpoint turns the panel back on.
+          const response = await client.request(
+            "com.webos.service.panelcontroller/setScreenOnOff",
+            {
+              OnOff: true,
+            },
+          );
+          return { method: "panelcontroller", response, fallbackFrom: errorMessage(error) };
+        }
       }),
   );
 

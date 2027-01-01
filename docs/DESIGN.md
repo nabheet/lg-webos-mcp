@@ -76,8 +76,8 @@ Quality scenarios (trigger, response, measure):
    present, `mimeType` is `image/jpeg`; verified live on the reference TV.
 4. Refused settings write: when the direct settings call returns an error, the server tries
    the luna settingsservice bridge and says the value needs a read-back check. Measure: the
-   tool result names `method` and the read-back note; minimum one live check (open question
-   Q4).
+   tool result names `method` and the read-back note; verified live: the direct call was
+   refused, the luna bridge accepted, and `tv_settings` read the value back.
 5. Unknown app: `tv_launch` and `tv_play` fail with the app name and the ids attempted.
    Measure: unit test on `resolveAppIds` plus a live call with an unknown name.
 
@@ -245,8 +245,13 @@ Connection Manager.
   pairing fails with the TV error; the manifest is in `src/manifest.ts` and a permission
   change forces a new pairing.
 - An endpoint returns 401 for a permission the prompt did not grant (observed for
-  `update/getCurrentSWInformation`): `tv_info` and `tv_status` attempt each source
-  separately and report the error per source.
+  `update/getCurrentSWInformation` and `com.webos.universalsearch/search`): `tv_info` and
+  `tv_status` attempt each source separately and report the error per source; `tv_search`
+  returns the error and points to `tv_launch` and `tv_play`.
+- `tvpower/power/turnOnScreen` answers 500 on the reference TV: `tv_power` screen_on falls
+  back to `panelcontroller/setScreenOnOff` with `OnOff: true` (verified live).
+- The built-in browser refuses `system.launcher/close` and `webapp/closeWebApp` with 403:
+  `tv_close` falls back to the EXIT key for `com.webos.app.browser` (verified live).
 - Deep link format differs per app and firmware: `tv_play` returns a `note` marking each
   format as community-known or unverified, and `tv_app` shows the app's `deeplinkingParams`.
   No deep-link format is live-verified yet (Q4); an unverified format may open the app home
@@ -269,15 +274,17 @@ Connection Manager.
   store and env overrides, manifest shape.
 - Repository check: `npm run check` (typecheck, biome lint, markdownlint, vitest) and
   `npm run build` followed by `node dist/cli.js --help` and `--version`.
-- Live checks on the reference TV, endpoint-verified: pairing with the unsigned manifest; app
-  list, app info and deeplinking parameters, and app launch; remote keys; pointer move and
-  click; screenshot; foreground app; power state; settings read; config read; standby close.
-- Live checks still open (Q4): `tv_play` per app (Netflix, Prime Video, Disney+, YouTube),
-  `tv_search`, `tv_setting` on a harmless key, `tv_luna`, `tv_volume`, `tv_media`, `tv_input`
-  list and switch, `tv_channel`, `tv_text` in a search field, `tv_url`, `tv_toast`,
-  `tv_power` on, off and panel off/on, Wake-on-LAN, `tv_close`, `tv_discover`, `tv_ssap`,
-  `tv_screenshot` with `save_path`, pointer scroll, and the per-source 401 handling in
-  `tv_info` and `tv_status`.
+- Live checks, verified on the reference TV (`node scripts/live-check.mjs` plus targeted
+  calls): pairing; `tv_status`, `tv_info`, `tv_apps`, `tv_app`, `tv_volume` read, `tv_input`
+  list, `tv_settings` read, `tv_setting` via the luna bridge with read-back, `tv_config`,
+  `tv_ssap`, `tv_key`, `tv_pointer` move, `tv_toast`, `tv_screenshot`, `tv_url`, `tv_close`
+  (apps and browser), `tv_play` launch for Netflix and YouTube, `tv_luna`, `tv_media`,
+  `tv_power` screen_off and screen_on, `tv_discover` (LG TV only).
+- Live checks still open (Q4): a `tv_play` deep link reaching the title page (Netflix profile
+  lock stopped at the profile picker); Prime Video, Disney+, Max, Hulu and Apple TV formats;
+  `tv_search` (401 on webOS 24); `tv_text`; `tv_channel`; `tv_volume` changes and mute;
+  `tv_media` effect; `tv_input` switch; `tv_launch` with content_id or params; pointer click
+  and scroll; `tv_power` on via the tool and off; `tv_pair` and `tv_forget` from the server.
 
 ## Rollout, Migration and Rollback
 

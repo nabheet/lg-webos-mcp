@@ -8,7 +8,7 @@ default profile. Results are JSON text unless noted; errors come back with `isEr
 - `tv_status` — power state, foreground app, audio status, sound output.
 - `tv_info` — system info, software info, network device name.
 - `tv_list` — saved profiles and the default profile.
-- `tv_discover` — `timeout_ms?`; SSDP search for webOS second-screen and MediaRenderer devices.
+- `tv_discover` — `timeout_ms?`; SSDP search for webOS TVs on the local network.
 - `tv_pair` — `host`, `name?`, `mac?`; prompts on the TV, stores the client key and profile.
 - `tv_forget` — `name`; removes a saved profile.
 
@@ -19,8 +19,12 @@ default profile. Results are JSON text unless noted; errors come back with `isEr
 - `tv_launch` — `app`, `content_id?`, `params?`; launches by app id or display name.
 - `tv_play` — `app`, `content_id`; deep-link launch using the app's content format; needs
   webOS 4.0 or newer.
-- `tv_close` — `app?`; closes the named app or the foreground app.
-- `tv_search` — `query`; universal search, returns the raw result payload.
+- `tv_close` — `app?`; closes the named app or the foreground app. The built-in browser
+  refuses launcher close; the tool presses the EXIT key for it.
+- `tv_search` — `query`; universal search, returns the raw result payload; answered 401
+  insufficient permissions on the webOS 24 test TV.
+- `tv_discover` — `timeout_ms?`; SSDP search, keeps answers whose SERVER header names webOS
+  so other LAN media devices are not reported.
 
 ### `tv_play` content formats
 
@@ -77,4 +81,5 @@ are community-reported and unverified on every firmware. Read the app's own temp
 ## Power
 
 - `tv_power` — `action` (on, off, screen_off, screen_on). `on` sends Wake-on-LAN and waits up
-  to 25 seconds for the TV. `screen_off` and `screen_on` need webOS 4.0 or newer.
+  to 25 seconds for the TV. `screen_off` and `screen_on` need webOS 4.0 or newer; when
+  `turnOnScreen` answers an error, screen_on falls back to the panel controller endpoint.

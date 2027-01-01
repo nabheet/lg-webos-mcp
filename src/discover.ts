@@ -5,10 +5,10 @@ export interface DiscoveredTv {
   server?: string;
 }
 
-const SEARCH_TARGETS = [
-  "urn:lge-com:service:webos-second-screen:1",
-  "urn:schemas-upnp-org:device:MediaRenderer:1",
-];
+// Only LG webOS answers are kept: the TV's SERVER header names WebOS, while
+// other UPnP MediaRenderer devices on the LAN (for example AirPlay receivers)
+// answer the same M-SEARCH and must not be reported as TVs.
+const SEARCH_TARGETS = ["urn:lge-com:service:webos-second-screen:1"];
 
 // SSDP M-SEARCH on the local network. Only answers that mention a webOS second
 // screen or a MediaRenderer are kept; other UPnP devices on the LAN are ignored.
@@ -31,7 +31,7 @@ export function discoverTvs(timeoutMs = 2500): Promise<DiscoveredTv[]> {
     };
     socket.on("message", (buffer, rinfo) => {
       const text = buffer.toString("utf8");
-      if (!/webos-second-screen|mediarenderer/i.test(text)) {
+      if (!/webos/i.test(text)) {
         return;
       }
       const server = /^SERVER:\s*(.+)$/im.exec(text)?.[1]?.trim();
