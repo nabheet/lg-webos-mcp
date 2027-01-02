@@ -243,7 +243,7 @@ jobs:
           # Same base-revision rule as INERT_DEVDEPS: a commit cannot widen its
           # own non-shipping list to skip the change it carries. A base without
           # the literal yields an empty list, so every changed path ships.
-          NON_SHIPPING='package-lock.json|.github/*|test/*|docs/*|scripts/*|.gitignore|biome.json|.markdownlint-cli2.jsonc'
+          NON_SHIPPING='package-lock.json|.github/*|test/*|docs/*|scripts/*|.gitignore|biome.json|.markdownlint-cli2.jsonc|RELEASING.md'
           BASE_NON_SHIPPING="$(git show "${BASE}:.github/workflows/ci.yml" 2>/dev/null \
             | sed -n "s/^[[:space:]]*NON_SHIPPING='\(.*\)'[[:space:]]*$/\1/p" \
             | head -n1 || true)"
