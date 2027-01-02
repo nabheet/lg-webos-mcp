@@ -14,7 +14,7 @@ const saveDirArg = process.argv.indexOf("--save-dir");
 const saveDir = saveDirArg >= 0 ? process.argv[saveDirArg + 1] : "/tmp";
 
 const transport = new StdioClientTransport({ command: "node", args: ["dist/cli.js"] });
-const client = new Client({ name: "live-check", version: "0.1.0" });
+const client = new Client({ name: "live-check", version: "0.0.1" });
 await client.connect(transport);
 
 const tools = await client.listTools();

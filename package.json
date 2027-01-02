@@ -1,6 +1,6 @@
 {
   "name": "lg-webos-mcp",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Model Context Protocol server for LG webOS TVs over the local network: apps, deep links, keys, pointer, screenshots, settings, search, power",
   "keywords": [
     "mcp",
