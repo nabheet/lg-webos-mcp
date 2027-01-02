@@ -302,7 +302,9 @@ Connection Manager.
 
 ## Rollout, Migration and Rollback
 
-- Version 0.1.0 first publish to npm through `ci.yml` trusted publishing; no migration exists.
+- Version 0.0.1 first publish to npm through `ci.yml` trusted publishing (after the
+  interactive bootstrap publish); new packages start at 0.0.1 per the CI/CD standard; no
+  migration exists.
 - Rollback: pin the previous npm version in the MCP client configuration.
 - Read tools change no TV state. Write tools do what their names say and are marked; the TV
   has no server-created state beyond the paired client key, revoked on the TV under Settings,
