@@ -55,4 +55,11 @@ describe("config", () => {
   it("throws a clear error when no TV is configured", () => {
     expect(() => resolveTv()).toThrow(/No TV configured/);
   });
+
+  it("keeps a reserved profile name as an own key", () => {
+    addTv("__proto__", { host: "192.0.2.10", key: "k1" });
+    const config = loadConfig();
+    expect(Object.hasOwn(config.tvs, "__proto__")).toBe(true);
+    expect(Object.keys(config.tvs)).toEqual(["__proto__"]);
+  });
 });
