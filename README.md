@@ -164,6 +164,15 @@ boundaries: [docs/DESIGN.md](docs/DESIGN.md).
   network. `tv_pair` refuses hosts outside private, loopback, link-local or `.local`
   addresses.
 
+## Releases (maintainers)
+
+- Push to `main` touching a shipped file publishes a stable version through npm trusted
+  publishing (`.github/workflows/ci.yml`), tags `vX.Y.Z` and creates the GitHub Release.
+- Beta channels: a `vX.Y.Z-beta.N` tag and `workflow_dispatch` on `main` publish to the
+  `beta` dist-tag; non-draft, same-repository, non-Dependabot PRs publish
+  `-beta.<run_number>` per push.
+- 0.0.1 was the interactive bootstrap publish. Full flow: [RELEASING.md](RELEASING.md).
+
 ## License
 
 MIT
