@@ -2,10 +2,9 @@
 
 Published to npm as `lg-webos-mcp` from GitHub Actions using npm trusted publishing with
 OpenID Connect (OIDC). The trusted publisher is bound to this repository and workflow
-`ci.yml`, with `npm publish` allowed. Package access is `public`; publishing access requires
-two-factor authentication and disallows bypass 2FA tokens. Version 0.0.1 was the interactive
-bootstrap publish (staged and approved on npmjs.com). The first CI publish validates the
-trusted publisher binding; until then its npm status is Pending validation.
+`ci.yml`, allows `npm publish`, and is validated. Package access is `public`; publishing
+access requires two-factor authentication and disallows bypass 2FA tokens. Version 0.0.1 was
+the one-time interactive bootstrap publish; every release after it comes from CI.
 
 ## Triggers (`.github/workflows/ci.yml`)
 
