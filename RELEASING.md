@@ -11,8 +11,8 @@ the one-time interactive bootstrap publish; every release after it comes from CI
 - Push to `main`: `test` runs typecheck, lint, tests, build and `node dist/cli.js --version`.
   `publish` runs only when a shipped file changed since the last stable `vX.Y.Z` tag.
   Non-shipping paths: `package-lock.json`, `.github/**`, `test/**`, `docs/**`, `scripts/**`,
-  `.gitignore`, `biome.json`, `.markdownlint-cli2.jsonc`, and `package.json` changes limited
-  to `version` or the inert devDependencies (`@biomejs/biome`, `@types/node`,
+  `.gitignore`, `biome.json`, `.markdownlint-cli2.jsonc`, `RELEASING.md`, and `package.json`
+  changes limited to `version` or the inert devDependencies (`@biomejs/biome`, `@types/node`,
   `markdownlint-cli2`, `vitest`).
 - Stable version: `max(newest stable vX.Y.Z tag, npm latest)` plus a patch; a
   `package.json` version already ahead of both is published as-is. Until the first stable
